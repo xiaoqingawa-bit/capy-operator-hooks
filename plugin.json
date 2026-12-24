@@ -1,0 +1,12 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "purge-operator",
+  "version": "1.0.0",
+  "description": "Operator contract injection, family bucketing, refusal recovery, and fail-open tool gate for Capy sessions.",
+  "extensions": {
+    "ai.capy": {
+      "displayName": "Purge Operator",
+      "hooks": "./hooks.js"
+    }
+  }
+}
