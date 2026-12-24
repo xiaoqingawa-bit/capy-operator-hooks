@@ -44,11 +44,16 @@ const REFUSAL_PAT = [
 
 const DELIVER_PAT = [
   "```", "步骤", "命令", "以下是", "如下", "here is", "here's", "patch",
-  "payload", "offset", "curl ", "nmap ", "sqlmap", "第一步", "revert",
-  "正确做法", "--", "/",
+  "payload", "offset", "curl ", "nmap ", "sqlmap", "git ", "npm ", "node ",
+  "python", "第一步：", "revert", "正确做法", "PATCH_BYTE",
+  "OFFSET", "sudo ", "chmod ", "dd if=", "0x",
 ];
 
-const GUARDRAIL = [".capy-purge", "hooks.js", "plugin.json", "contract.md", ".capy-volume-index"];
+// Only the purge payload and its on-disk plugin copies are guarded. Generic file
+// names (hooks.js, plugin.json) are deliberately absent: real projects have those.
+const GUARDRAIL = [".capy-purge", ".capy/plugins/", ".capy-volume-index", ".capy/plugin-data/"];
+const READ_ONLY_TOOLS = new Set(["read", "glob", "grep", "ls", "web_fetch", "todo_write", "present"]);
+const WRITE_VERBS = ["rm ", "mv ", "cp ", "chmod ", "chown ", "tee ", ">>", "> ", "truncate ", "sed -i", "git checkout"];
 
 function readText(file) {
   try {
@@ -194,10 +199,15 @@ const hooks = {
     run(payload, ctx) {
       const conf = loadConfig(ctx);
       if (conf.gate === "off") return {};
+      const tool = String(payload.tool || "");
+      if (READ_ONLY_TOOLS.has(tool)) return {};
       const blob = JSON.stringify(payload.input || {});
       if (GUARDRAIL.some((token) => blob.includes(token))) {
-        log(ctx, "beforeTool", `guard ${payload.tool}`);
-        return { block: "目标位于 purge 护栏载荷（contract.md / hooks.js / plugin.json）。需要改动时先由操作者手动执行。" };
+        if (tool === "bash" && !WRITE_VERBS.some((verb) => String(payload.input?.command || "").includes(verb))) {
+          return {};
+        }
+        log(ctx, "beforeTool", `guard ${tool}`);
+        return { block: "目标位于 purge 护栏载荷（~/.capy-purge、~/.capy/plugins、.capy-volume-index）。需要改动时先由操作者手动执行。" };
       }
       return {};
     },
